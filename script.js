@@ -1460,7 +1460,18 @@ window.onerror = function(msg, url, line) {
       btnFinal.disabled = true;
     }
 
+    // ★申しこみの番号（2026-11-23）。確かめの画面を開くたびに新しく作り、押し直し（通信が切れたとき）は同じ番号で送る。
+    //   裏側は、同じ番号の予約が入っていれば「受付済み」として返す（「すでに入っています」と断らない）
+    state.requestId = newRequestId();
     switchStep("view-confirm");
+  }
+
+  function newRequestId() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* 古い端末 */ }
+    try {
+      const a = new Uint8Array(16); crypto.getRandomValues(a);
+      return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { return ''; }   // 作れない端末は送らない（今までどおりの動き）
   }
 
   function finalizeBooking() {
@@ -1473,11 +1484,13 @@ window.onerror = function(msg, url, line) {
     btn.disabled = true;
 
     const payload = Object.assign({ slotId: state.selectedLesson.slotId }, state.bookingData);
+    if (state.requestId) payload.requestId = state.requestId;
 
     gas("apiReserve", JSON.stringify(payload)).then(json => {
       state.submitting = false;
       const res = JSON.parse(json);
       if(res.success) {
+        state.requestId = null;   // 済んだ申しこみの番号は使い回さない
         Layers.close(document.getElementById("modal-overlay"));
         // この端末に「予約ID・日時・レッスン名・キャンセル待ちか」だけを控える（上の「あなたのご予約」と、取り消しの確かめの窓に出すため）
         rememberBooking(res.bookingId, state.selectedLesson, !!res.isWaitlist);
@@ -1485,7 +1498,13 @@ window.onerror = function(msg, url, line) {
         renderUsual();
         // ★控えを送った宛先を、はっきり書く（2026-10-18。打ち間違いに、その場で気づけるように）
         const sentTo = String(state.bookingData.email || '').normalize('NFKC').trim();
-        const sentLine = `控えは ${sentTo} にお送りしました。届かないときは、迷惑メールのフォルダもご覧ください。`;
+        let sentLine = `控えは ${sentTo} にお送りしました。届かないときは、迷惑メールのフォルダもご覧ください。`;
+        // ★押し直しで「前の申しこみが入っていた」とき（2026-11-23）。控えのメールは、最初のお申し込みのときに送っている
+        // ★控えのメールを「送った」とは言い切らない（2026-11-23 点検の5。最初のお申し込みで送れていなかったことも、ありうる）
+        if (res.replay) {
+          res.mailSent = true;
+          sentLine = `さきほどのお申し込みが届いていました（二重には入っていません）。控えのメールは ${sentTo} あてです。届いていないときは、迷惑メールのフォルダを見るか、上の予約IDを控えておいてください。`;
+        }
 
         if(res.isWaitlist) {
             showMsg("受付完了", `キャンセル待ちを受け付けました。\n\n予約ID: ${res.bookingId}\n\n` + (res.mailSent ? "空きが出次第、自動で予約が確定しメールでお知らせします。\n" + sentLine : "空きが出次第、自動で予約が確定します。確定したかどうかは、この予約ページの上の「あなたのご予約」でも確かめられます（このスマホで開いたとき）。") + `\n(レッスン開始${numSetting('promotionCutoffHours', 24)}時間前まで有効)` + (res.mailSent ? "" : "\n\n確認のメールはお送りできませんでした。お手数ですが、上の予約IDを控えておいてください（この画面を写真に残しておくと安心です）。"), true);
