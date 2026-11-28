@@ -897,3 +897,10 @@ body {
 .cell:focus-visible, .hero-guide:focus-visible { outline: 3px solid #7d6234; outline-offset: 2px; }
 /* 窓の下の金色のボタン：「キャンセルする」などが2行に割れないよう、左右の余白を少しつめる */
 .modal-actions .btn-gold { padding-left: 14px; padding-right: 14px; }
+
+/* ★日時の変更（2026-11-28）：「あなたのご予約」の「日時を変える」と、変更中の帯 */
+.tj-mine__acts { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; align-items: stretch; }
+.tj-mine__btn--move { background: #fff; color: #8a6400; border: 1px solid #b8860b; }
+.tj-resched { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: #fff8e6; border: 1px solid #f0d58a; color: #5a4400; }
+.tj-resched__text { margin: 0 0 8px; font-size: 15px; line-height: 1.7; }
+.tj-resched__stop { padding: 8px 16px; border-radius: 999px; border: 1px solid #b8860b; background: #fff; color: #7a5a00; font-size: 14px; font-weight: 700; }

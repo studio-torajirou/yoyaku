@@ -594,10 +594,13 @@ window.onerror = function(msg, url, line) {
     const closeModalFunc = () => Layers.close(document.getElementById("modal-overlay"));
     document.getElementById("btn-close-detail").addEventListener("click", closeModalFunc);
 
-    document.getElementById("btn-to-form").addEventListener("click", () => switchStep("view-form"));
+    document.getElementById("btn-to-form").addEventListener("click", () => {
+      if (state.reschedule) { toRescheduleConfirm(); return; }   // 日時の変更：名前などは今のご予約のまま（打たない）
+      switchStep("view-form");
+    });
     document.getElementById("btn-back-detail").addEventListener("click", () => switchStep("view-detail"));
     document.getElementById("btn-to-confirm").addEventListener("click", validateAndToConfirm);
-    document.getElementById("btn-back-form").addEventListener("click", () => switchStep("view-form"));
+    document.getElementById("btn-back-form").addEventListener("click", () => switchStep(state.reschedule ? "view-detail" : "view-form"));
 
     const chkAgree = document.getElementById("chk-agree");
     if(chkAgree) {
@@ -998,14 +1001,27 @@ window.onerror = function(msg, url, line) {
       }
       row.appendChild(info);
       // 空きが出なかったと分かった回・取り消し済みの回・締切を過ぎた回は、ボタンを出さない（控えは、回が終われば消える）
+      // ★日時を変える（2026-11-28）：確定している予約だけ（キャンセル待ちは、取り消して申し込み直す）。取り消しと同じく締切の前まで
+      //   ボタンが2つのときは縦に重ねる（横に並べると、日時とレッスン名が細く押しつぶされて読みにくかった）
+      const acts = document.createElement("div");
+      acts.className = "tj-mine__acts";
+      if (!b.wait && !b.gone && !closed) {
+        const mv = document.createElement("button");
+        mv.type = "button";
+        mv.className = "tj-mine__btn tj-mine__btn--move";
+        mv.textContent = "日時を変える";
+        mv.addEventListener("click", () => startReschedule(b));
+        acts.appendChild(mv);
+      }
       if (!(b.wait && b.waitFinal) && !b.gone && !closed) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tj-mine__btn";
         btn.textContent = b.wait ? "待ちを取り消す" : "取り消す";
         btn.addEventListener("click", () => openCancelFor(b.id));
-        row.appendChild(btn);
+        acts.appendChild(btn);
       }
+      if (acts.children.length) row.appendChild(acts);
       listEl.appendChild(row);
     });
     if (alive.length > aliveShown.length) {
@@ -1343,6 +1359,13 @@ window.onerror = function(msg, url, line) {
     const btnNext = document.getElementById("btn-to-form");
     if(btnNext) {
        btnNext.textContent = isWaitlist ? "キャンセル待ちへ進む" : "予約を進める";
+       btnNext.disabled = false;
+       // ★日時の変更のあいだ（2026-11-28）：満席の回・いまと同じ回には変えられない（待ちにはしない）
+       if (state.reschedule) {
+         const same = String(lesson.slotId) === String(state.reschedule.slotId || '');
+         btnNext.textContent = same ? "いまのご予約と同じ回です" : isWaitlist ? "満席のため、この回には変えられません" : "この回に変更する";
+         btnNext.disabled = same || isWaitlist;
+       }
     }
 
     switchStep("view-detail");
@@ -1399,6 +1422,8 @@ window.onerror = function(msg, url, line) {
 
     state.bookingData = { name: name.value, phone: phone.value, email: email.value };
 
+    const intro0 = document.getElementById('confirm-intro');
+    if (intro0) intro0.textContent = '以下の内容で予約します。';
     const list = document.getElementById("confirm-list");
     const typeLabel = state.isWaitlistMode ?
       '<span style="color:#f57f17; font-weight:bold;">キャンセル待ち</span>' : '通常予約';
@@ -1474,7 +1499,142 @@ window.onerror = function(msg, url, line) {
     } catch (e) { return ''; }   // 作れない端末は送らない（今までどおりの動き）
   }
 
+  // =====================================================================
+  // ★日時の変更（振替）  2026-11-28（本人「1.2.は実装しましょうか」）
+  //   「あなたのご予約」の「日時を変える」→ カレンダーで変更先の回を選ぶ →「この回に変更する」→ 確認で「変更を確定する」。
+  //   名前・電話・メールは打たない（裏側が、いまのご予約の物を使う）。新しい席が取れてから、古い予約を取り消す（裏側の apiRescheduleReservation）
+  // =====================================================================
+  function startReschedule(b) {
+    // requestId：振替のあいだ1つに保つ（返事が届かないまま別の回を選び直しても、裏側が「変更済み」を見つけられるように。点検の5）
+    state.reschedule = { id: b.id, slotId: String(b.slotId || ''), date: b.date, startTime: b.startTime, endTime: b.endTime || '', name: b.name || '', requestId: newRequestId() };
+    let band = document.getElementById("tj-resched-band");
+    const panel = document.getElementById("cal-panel");
+    if (!band && panel) {
+      // カレンダーの枠の中の一番上に置く（カレンダーへ移ったときに、帯も一緒に見えるように）
+      band = document.createElement("div");
+      band.id = "tj-resched-band";
+      band.className = "tj-resched";
+      band.setAttribute("role", "status");
+      panel.insertBefore(band, panel.firstChild);
+    }
+    if (band) {
+      band.innerHTML = '';
+      const p = document.createElement("p");
+      p.className = "tj-resched__text";
+      p.textContent = `日時の変更：${fmtDateJp(b.date)} ${b.startTime} ${b.name || ''} のご予約を、ほかの回へ移します。下のカレンダーから、変更先の回を選んでください。`;
+      const stop = document.createElement("button");
+      stop.type = "button";
+      stop.className = "tj-resched__stop";
+      stop.textContent = "変更をやめる";
+      stop.addEventListener("click", endReschedule);
+      band.appendChild(p); band.appendChild(stop);
+      band.style.display = "";
+    }
+    const to = band || panel;
+    if (to && to.scrollIntoView) { try { to.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { to.scrollIntoView(); } }
+  }
+  function endReschedule() {
+    state.reschedule = null;
+    const back = document.getElementById("btn-back-form");
+    if (back) back.textContent = "修正する";
+    const band = document.getElementById("tj-resched-band");
+    if (band) band.style.display = "none";
+  }
+  function toRescheduleConfirm() {
+    const R0 = state.reschedule, L = state.selectedLesson;
+    if (!R0 || !L) return;
+    const deadlineH = numSetting('cancelDeadlineHours', 12);
+    // ★変更先が、もう取り消しの締切を過ぎている回か（ふつうの予約の確認と同じ判定。2026-11-28 点検の3）
+    const startMs = Date.parse(`${L.date}T${L.startTime}:00+09:00`);
+    const atMs = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(String(L.cancelDeadlineAt || ''))
+      ? Date.parse(String(L.cancelDeadlineAt).replace(' ', 'T') + ':00+09:00') : NaN;
+    const pastDeadline = Number.isFinite(atMs) ? Date.now() > atMs
+      : typeof L.cancelDeadlinePassed === 'boolean' ? L.cancelDeadlinePassed
+        : Number.isFinite(startMs) && (startMs - Date.now()) / 3600000 < deadlineH;
+    const cancelLine = pastDeadline
+      ? '<span class="confirm-warn">変更先の回は、変更のあとは画面から取り消し・日時の変更ができません（スタジオへご連絡ください）。</span>'
+      : `変更のあとも、レッスン開始の${esc(deadlineH)}時間前まで、この予約ページから取り消し・日時の変更ができます。キャンセル料はいただきません。`;
+    const list = document.getElementById("confirm-list");
+    list.innerHTML = `
+      <li><strong>いま:</strong> ${esc(fmtDateJp(R0.date))} ${esc(R0.startTime)}${R0.endTime ? '〜' + esc(R0.endTime) : ''}　${esc(R0.name)}</li>
+      <li><strong>変更先:</strong> ${esc(fmtDateJp(L.date))} ${esc(L.startTime)}${L.endTime ? '〜' + esc(L.endTime) : ''}　${esc(L.className)}</li>
+      ${Number(L.price) > 0 ? `<li><strong>料金:</strong> ${esc(fmtYen(L.price))}（税込。当日、スタジオで現金でお支払いください）</li>` : ''}
+      <li><strong>ご連絡先:</strong> お名前・電話・メールは、いまのご予約のままです（入力は要りません）。</li>
+      <li><strong>変え方:</strong> 変更先の席が取れてから、いまのご予約を取り消します。満席などで取れなかったときは、いまのご予約はそのままです。</li>
+      <li><strong>取り消し:</strong> ${cancelLine}</li>
+    `;
+    const intro = document.getElementById('confirm-intro');
+    if (intro) intro.textContent = '以下の内容で、日時を変更します。';
+    const lawNote = document.getElementById('confirm-law-note');
+    if (lawNote) lawNote.style.display = '';
+    const finalArea = document.getElementById("final-check-area");
+    if (finalArea) { finalArea.classList.remove("hidden"); finalArea.style.display = "block"; }
+    const chk = document.getElementById("chk-agree");
+    if (chk) chk.checked = false;
+    const btnFinal = document.getElementById("btn-finalize");
+    if (btnFinal) { btnFinal.textContent = "変更を確定する"; btnFinal.disabled = true; }
+    const back = document.getElementById("btn-back-form");
+    if (back) back.textContent = "戻る";   // 振替は入力の段が無いので「修正する」でなく「戻る」（点検の7）
+    switchStep("view-confirm");
+  }
+  function finalizeReschedule() {
+    const btn = document.getElementById("btn-finalize");
+    if (state.submitting) return;
+    state.submitting = true;
+    btn.textContent = "処理中...";
+    btn.disabled = true;
+    const R0 = state.reschedule, L = state.selectedLesson;
+    const payload = { id: R0.id, slotId: L.slotId };
+    if (R0.requestId) payload.requestId = R0.requestId;
+    gas("apiRescheduleReservation", JSON.stringify(payload)).then(json => {
+      state.submitting = false;
+      const res = JSON.parse(json);
+      if (res.success) {
+        Layers.close(document.getElementById("modal-overlay"));
+        // 端末の控え：もとの予約を外し、新しい予約を控える。もとの回は、いつものレッスンで勧めない（取り消しと同じ。点検の7）
+        const oldMine = findMyBooking(R0.id);
+        if (oldMine) forgetHabitOf(oldMine);
+        forgetBooking(R0.id);
+        endReschedule();
+        renderMine();
+        renderUsual();
+        // ★言い切らない（押し直しの返事では、1回目に送れたかが分からない。取り消しの控えが送れたかも見ていない。点検の10）
+        const mailLine = res.replay
+          ? "さきほどのお手続きで、変更は済んでいました（二重にはなっていません）。控えのメールが届いていないときは、上の予約IDを控えておいてください。"
+          : res.mailSent
+            ? "新しいご予約と、もとのご予約の取り消しを、メールでお知らせしています。届いていないときは、上の予約IDを控えておいてください。"
+            : "確認のメールはお送りできなかったかもしれません。お手数ですが、上の予約IDを控えておいてください。";
+        // 押し直しで別の回が返ったとき（返事が届かないまま選び直した）は、選んだ回ではなく、実際に入った回を言う
+        //   ★その回が一覧にあれば、その回で控えて日時も出す（最後の点検の4。前は控えから消えて、どの回か分からなくなった）
+        const movedTo = (res.replay && res.slotId && String(res.slotId) !== String(L.slotId))
+          ? ((state.lessons || []).find(x => String(x.slotId) === String(res.slotId)) || null) : L;
+        if (movedTo) rememberBooking(res.bookingId, movedTo, false);
+        renderMine();
+        renderUsual();
+        showMsg("日時を変更しました", (movedTo
+          ? `新しいご予約：${fmtDateJp(movedTo.date)} ${movedTo.startTime}${movedTo.endTime ? '〜' + movedTo.endTime : ''}\n${movedTo.className || movedTo.lessonName || ''}\n\n`
+          : 'さきほどお選びの回へ、変更は済んでいました。\n\n') + `予約ID: ${res.bookingId}\n\n` + mailLine, true);
+      } else {
+        // もとのご予約が取り消されていた・動かせないご予約だった → 変更の状態を終える（帯が残って、ふつうの予約ができなくなるのを防ぐ）
+        if (res.error_code === 'already_cancelled' || res.error_code === 'not_movable' || res.error_code === 'wait_not_movable') {
+          Layers.close(document.getElementById("modal-overlay"));
+          endReschedule();
+          renderMine();
+        }
+        showMsg("ご確認ください", res.error, null, { contact: needsContact(res) });
+        btn.textContent = "変更を確定する";
+        btn.disabled = false;
+      }
+    }).catch(() => {
+      state.submitting = false;
+      showMsg("ご確認ください", "通信がうまくいきませんでした。\n\n変わったかどうか分からない場合は、もう一度「変更を確定する」を押してください。二重には入りません。", null, { contact: true });
+      btn.textContent = "変更を確定する";
+      btn.disabled = false;
+    });
+  }
+
   function finalizeBooking() {
+    if (state.reschedule) { finalizeReschedule(); return; }
     const btn = document.getElementById("btn-finalize");
     // ★二度押し・連打で同じ申し込みを2回送らない。
     //   同意のチェックを付け直すとボタンが押せる状態に戻るため、ボタンだけでは防げない。
@@ -1680,6 +1840,8 @@ window.onerror = function(msg, url, line) {
         Layers.close(document.getElementById("cancel-modal"));
         showCancelStep("input");
         forgetBooking(id);
+        // 日時の変更の途中で、同じ予約を取り消した → 変更の状態を終える（帯が残って、ふつうの予約ができなくなるのを防ぐ。2026-11-28 点検の7）
+        if (state.reschedule && normCancelId(state.reschedule.id) === normCancelId(id)) endReschedule();
         // 取り消した回を、いつものレッスンで勧めない（上の forgetHabitOf。点検の7）
         if (mine) forgetHabitOf(mine);
         renderMine();

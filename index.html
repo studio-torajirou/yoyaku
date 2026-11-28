@@ -18,7 +18,7 @@
     <meta name="theme-color" content="#c5a065">
     <!-- 季節で色合いを少し変える（2026-09-15 採用）。先に決めておくと、開いた瞬間に色が切り替わって見えない -->
     <script src="season.js?v=20261110a"></script>
-    <link rel="stylesheet" href="style.css?v=20261110b">
+    <link rel="stylesheet" href="style.css?v=20261128a">
   </head>
   <body>
 
@@ -166,7 +166,7 @@
           <!-- ★読む順に並べる（2026-10-18）：中身 → 確かめのチェック → 「予約を確定する」。
                以前は確定のボタンが中身より上にあり、読む前に押せた -->
           <div class="confirm-info confirm-scroll-area">
-           <p style="font-size:14px; color:#666; margin:0 0 10px;">以下の内容で予約します。</p>
+           <p id="confirm-intro" style="font-size:14px; color:#666; margin:0 0 10px;">以下の内容で予約します。</p>
             <ul id="confirm-list" class="confirm-list-style"></ul>
             <p id="confirm-law-note" class="privacy-note" style="display:none; margin:10px 0 0;"><a href="https://studio-torajirou.github.io/tokushoho.html" target="_blank" rel="noopener">特定商取引法に基づく表記（料金・お支払い・キャンセル）</a></p>
           </div>
@@ -358,8 +358,8 @@
     </div>
 
     <script src="jp-holidays.js?v=20261110a"></script>
-    <script src="api.js?v=20261110b"></script>
+    <script src="api.js?v=20261128a"></script>
     <script src="share.js?v=20261110a"></script>
-    <script src="script.js?v=20261110c"></script>
+    <script src="script.js?v=20261128a"></script>
   </body>
 </html>

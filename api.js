@@ -45,7 +45,7 @@ const STUDIO_CONTACT_LINE = 'お急ぎの方は、スタジオの Instagram（@'
  *   locked … 予約ID のまちがいが続いて、取り消しの受付を止めている（2026-10-18）
  *   reserve_probe … 同じメールアドレスで、電話番号の違う申しこみだった・それが続いて止めている（2026-10-18）
  */
-const CONTACT_CODES = { offline: 1, paused: 1, too_many: 1, server_error: 1, past_deadline: 1, contact_unavailable: 1, seat_limit: 1, locked: 1, reserve_probe: 1 };
+const CONTACT_CODES = { offline: 1, paused: 1, too_many: 1, server_error: 1, past_deadline: 1, contact_unavailable: 1, seat_limit: 1, locked: 1, reserve_probe: 1, not_movable: 1 };
 
 /** スタジオの Instagram を開くボタン（部品で返す。画面のあちこちで同じ物を使う） */
 function studioContactLink(label) {
@@ -181,7 +181,7 @@ const tjHuman = (function () {
   return { setKey: setKey, learn: learn, prepare: prepare, token: token, ready: ready };
 })();
 /** 人間かの確かめの札を付けて送る窓口（裏側の worker/src/lib/turnstile.js を使う窓口と同じ） */
-const TJ_HUMAN_ACTIONS = { apiReserve: 1, apiCancelReservation: 1, apiLookupReservation: 1, apiSendContact: 1 };
+const TJ_HUMAN_ACTIONS = { apiReserve: 1, apiCancelReservation: 1, apiRescheduleReservation: 1, apiLookupReservation: 1, apiSendContact: 1 };
 
 /** 旧システムの関数名 → 新しいバックエンドのaction名 */
 const ACTION_MAP = {
