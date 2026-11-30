@@ -21,6 +21,7 @@
   var source = pic.querySelector('source');
   var original = { src: img.getAttribute('src'), srcset: source ? source.getAttribute('srcset') : null };
   var current = '';   // いま出している「替えた写真」。元の写真のときは空
+  var want = null;    // いちばん新しい指示（2026-11-30：待つ間に別の指示が来たら、古い写真を出さない）
 
   function restore() {
     current = '';
@@ -43,11 +44,13 @@
   window.applyYoyakuImage = function (url) {
     url = (typeof url === 'string' && SHAPE.test(url)) ? url : '';
     try { if (url) localStorage.setItem(KEY, url); else localStorage.removeItem(KEY); } catch (e) {}
+    want = url;
     if (url === current) return;
     if (!url) { restore(); return; }
     // 新しい写真を先に読み込み、読めてから、ふわっと入れ替える
     var pre = new Image();
     pre.onload = function () {
+      if (want !== url) return;   // 待つ間に別の指示が来た
       img.style.transition = 'opacity 0.4s ease';
       img.style.opacity = '0';
       setTimeout(function () { show(url); img.style.opacity = '1'; }, 400);
@@ -55,8 +58,16 @@
     pre.src = url;
   };
 
+  // ★覚えていた写真も、読めてから替える（2026-11-30 点検の中2。前は読み終わる前に替えていて、遅い回線では背景が空になる間があった）。
+  //   替わるまでは、元の写真が出ている。開けなければ覚え書きを消し、元の写真のまま
   try {
     var saved = localStorage.getItem(KEY);
-    if (saved && SHAPE.test(saved)) show(saved);
+    if (saved && SHAPE.test(saved)) {
+      want = saved;
+      var first = new Image();
+      first.onload = function () { if (want === saved && current !== saved) show(saved); };
+      first.onerror = function () { try { if (localStorage.getItem(KEY) === saved) localStorage.removeItem(KEY); } catch (e) {} };
+      first.src = saved;
+    }
   } catch (e) { /* 覚え書きが読めない端末では、元の写真のまま */ }
 })();
