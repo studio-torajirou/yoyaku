@@ -19,7 +19,7 @@
 
   var pic = document.querySelector('.hero-container picture');
   var img = pic && pic.querySelector('img');
-  if (!img) { window.applyYoyakuImage = function () {}; return; }
+  if (!img) { window.applyYoyakuImage = function () {}; window.yoyakuCustomImage = function () { return false; }; return; }
   var source = pic.querySelector('source');
   // いままでの写真（HTML に書いてある夏の写真）。どの写真も開けないときの、最後の写真
   var base = { src: img.getAttribute('src'), srcset: source ? source.getAttribute('srcset') : null };
@@ -34,6 +34,8 @@
   var original = sf ? { src: sf + '.jpg', srcset: base.srcset ? sf + '.webp' : null } : base;   // 「元」の写真＝いまの季節の写真
   var current = '';   // いま出している「替えた写真」。元の写真のときは空
   var want = null;    // いちばん新しい指示（2026-11-30：待つ間に別の指示が来たら、古い写真を出さない）
+  // 先生の写真を出す（出そうとしている）か。冬の背景の動画（yoyaku-video.js）が、先生の写真のときは動画を出さないために見る（2026-12-03）
+  window.yoyakuCustomImage = function () { return !!want; };
 
   function put(o) {
     if (source) { if (o.srcset) source.setAttribute('srcset', o.srcset); else source.removeAttribute('srcset'); }

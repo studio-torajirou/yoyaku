@@ -904,3 +904,23 @@ body {
 .tj-resched { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: #fff8e6; border: 1px solid #f0d58a; color: #5a4400; }
 .tj-resched__text { margin: 0 0 8px; font-size: 15px; line-height: 1.7; }
 .tj-resched__stop { padding: 8px 16px; border-radius: 999px; border: 1px solid #b8860b; background: #fff; color: #7a5a00; font-size: 14px; font-weight: 700; }
+
+/* =====================================================================
+   冬の背景の動画（2026-12-03・yoyaku-video.js）
+   写真の上、膜（季節の色・白）の下に重ねる。動き出してから、ふわっと出す。
+   元に戻すときは yoyaku-video.js の VIDEO_ON を false にし、index.html の ?v= を上げる（ここは残してよい）
+   ===================================================================== */
+.hero-video {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block; pointer-events: none;
+  opacity: 0; transition: opacity 1.2s ease;
+}
+/* 動く物を止めるボタン（見やすさの決まり：動く物には止める手段を置く）。
+   あとから出ても、ほかのボタンを動かさないよう、最初の1画面の右上の隅に置く（2026-12-03 点検の軽4）。押せる高さは44px 以上（軽5） */
+.hero-video-toggle {
+  position: absolute; top: 12px; right: 12px; z-index: 2;
+  min-height: 44px; padding: 10px 16px; box-sizing: border-box;
+  border-radius: 999px; border: 1px solid rgba(125,98,52,0.6); background: rgba(255,255,255,0.88);
+  color: #5a4520; font-size: 14px; line-height: 1.4; cursor: pointer;
+}
+.hero-video-toggle:focus-visible { outline: 3px solid #7d6234; outline-offset: 2px; }
