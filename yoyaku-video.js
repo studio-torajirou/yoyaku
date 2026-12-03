@@ -10,13 +10,15 @@
  *   （作り方の記録は、このファイルの外の作業記録にある。配られるファイルなので、撮った場所・日付・手元の場所は書かない）
  *
  * ★元に戻すとき（どれも、index.html の「yoyaku-video.js?v=…」の日付を上げて公開する）
- *   ・前の「冬の絵の回り込み動画（30秒）」に戻す：下の FILES を { tate: 'yoyaku_fuyu_tate.mp4', yoko: 'yoyaku_fuyu_yoko.mp4' } に。ファイルは残してある
- *   ・動画をやめて冬の写真だけにする：下の VIDEO_ON を false に。動画のファイルは残しておいてよい（読み込まれない）
+ *   ・前の「冬の絵の回り込み動画（30秒）」に戻す：下の FILES を { tate: 'yoyaku_fuyu_tate.mp4', yoko: 'yoyaku_fuyu_yoko.mp4' } に、
+ *     **POSTERS を null に**（しないと、先生の動画の最初のコマから回り込み動画へ、別の絵に切り替わって見える）。ファイルは残してある
+ *   ・動画をやめて冬の写真だけにする：下の VIDEO_ON を false に。動画と最初のコマの絵のファイルは残しておいてよい（読み込まれない）
  *   （?v= を上げないと、前に開いた端末は、github.io の控え（約10分）の間、古い版を使う）
  *
  * ★考え方
- *   ・写真（site-image.js が出す冬の写真）は、そのまま下に敷いておく。動画は、読み込めて動き出してから、ふわっと上に重ねる。
- *     動画が読めない・自動で動かせない（iPhone の低電力モードなど）ときは、何もせず写真のまま。真っ白にしない。
+ *   ・絵（site-image.js が出す、動画の最初のコマの絵。POSTERS が null なら冬の写真）は、そのまま下に敷いておく。
+ *     動画は、読み込めて動き出してから、ふわっと上に重ねる。
+ *     動画が読めない・自動で動かせない（iPhone の低電力モードなど）ときは、何もせず絵のまま。真っ白にしない。
  *   ・出すのは冬（season.js の印 season-winter）で、先生が写真を替えていないときだけ。先生の写真が届いたら、動画はやめる。
  *   ・軽くするため：スマホ（縦長の画面）には縦長の動画（約1.0MB）、パソコン（横長）には横長（約1.1MB。真ん中に縦の動画・左右はぼかし）。音は入れていない。
  *     読み始めるのは、ページを読み終えて、予約の仕組みから最初の答え（先生の写真があるか）が届いてから（届かなければ5秒後）。
@@ -26,11 +28,19 @@
  *   ・流すのは1回だけ。最後まで流れたら、写真へふわっと戻してから、動画の最初のコマを出して止める（急に絵が飛ばないように）。
  *     止まったあとは動く物が無いので、「止める」ボタンも外す。
  *
- * 写真の入れ物（.hero-container）の中、site-image.js のあとで読み込むこと。
+ * ★開いた瞬間に出す絵（2026-12-03 夜）
+ *   本人「デフォルトの画像が最初に少し現れてから動画が始まりました」「少しでも見せるとイメージが変わる」「開いた瞬間から動画を表示」
+ *   → 冬の写真の代わりに「動画の最初のコマの絵」（POSTERS）を、開いた瞬間から出す。動画はそのコマから動き出すので、絵が入れ替わって見えない。
+ *     動画を動かさない端末（動きを減らす・データ節約・自動再生できない）でも、この絵を出す（冬の写真と行き来させない）。
+ *     絵は site-image.js が出す（先生の写真があれば、そちらが先なのは今までどおり）。そのため、このファイルは site-image.js より先に読み込む。
+ *   ・前の回り込み動画に戻すときは、POSTERS も null にする（冬の写真から始まる、前の形に戻る）
+ *
+ * 写真の入れ物（.hero-container）の中、site-image.js の前で読み込むこと。
  */
 (function () {
   var VIDEO_ON = true;   // ★元に戻すときは false（上の説明のとおり、index.html の ?v= も上げる）
   var FILES = { tate: 'yoyaku_mori_tate.mp4', yoko: 'yoyaku_mori_yoko.mp4' };   // 2026-12-03 夜から先生の動画。前の回り込み動画は yoyaku_fuyu_tate.mp4・yoyaku_fuyu_yoko.mp4
+  var POSTERS = { tate: 'yoyaku_mori_tate_first', yoko: 'yoyaku_mori_yoko_first' };   // 動画の最初のコマの絵（.jpg と .webp）。前の回り込み動画に戻すときは null
   var STOP_KEY = 'torajiro_bg_video_stop_v1';
   var FADE = 1200;   // ミリ秒。重ねる・外すときに、ふわっと変える長さ（style.css の .hero-video と同じ）
   var WAIT_ANSWER = 5000;   // 予約の仕組みの最初の答えを待つ長さ（届かないとき）
@@ -41,6 +51,10 @@
   if (!/(?:^|\s)season-winter(?:\s|$)/.test(document.documentElement.className || '')) return;
 
   function mq(q) { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } }
+  var wide = mq('(min-aspect-ratio: 1/1)');   // 横長の画面（パソコン）か。動画も最初のコマの絵も、ここで1回だけ決める（絵と動画を食い違わせない）
+  // 最初のコマの絵を site-image.js に渡す（site-image.js は、このすぐあとに読み込まれ、冬の写真の代わりにこれを出す）
+  if (POSTERS) window.yoyakuWinterPoster = wide ? POSTERS.yoko : POSTERS.tate;
+
   if (mq('(prefers-reduced-motion: reduce)')) return;
   try {
     var cn = navigator.connection;
@@ -111,7 +125,7 @@
       removeButton();
     });
     v.addEventListener('error', function () { if (video === v) fail(); });
-    v.src = mq('(min-aspect-ratio: 1/1)') ? FILES.yoko : FILES.tate;
+    v.src = wide ? FILES.yoko : FILES.tate;
     // 写真のすぐ上（白い膜・季節の色の膜より下）に置く
     var pic = box.querySelector('picture');
     box.insertBefore(v, pic.nextSibling);
@@ -152,20 +166,25 @@
 
   // 先生の写真が届いたら、動画とボタンをやめる（script.js が呼ぶ。呼ぶ時に読み直すので、ここで包んでおけば効く）。
   // 最初の答えが届いたことも、ここで分かる（届いてから動画を読み始める）
+  // ★このファイルは site-image.js より先に読み込むので、包むのは画面の組み立てが終わってから（site-image.js が読み終わったあと）。
+  //   script.js が呼ぶのは予約の仕組みの答えが届いてから（もっとあと）なので、間に合う
   var answered = false;
   var loaded = false;
-  var orig = window.applyYoyakuImage;
-  if (typeof orig === 'function') {
-    window.applyYoyakuImage = function () {
-      var r = orig.apply(this, arguments);
+  function hook() {
+    var orig = window.applyYoyakuImage;
+    if (typeof orig === 'function') {
+      window.applyYoyakuImage = function () {
+        var r = orig.apply(this, arguments);
+        answered = true;
+        if (custom()) { dropVideo(true); removeButton(); }
+        else if (loaded) go();
+        return r;
+      };
+    } else {
       answered = true;
-      if (custom()) { dropVideo(true); removeButton(); }
-      else if (loaded) go();
-      return r;
-    };
-  } else {
-    answered = true;
+    }
   }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();
 
   function afterLoad() {
     setTimeout(function () {

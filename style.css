@@ -59,7 +59,17 @@ body {
   height: 100%;
   object-fit: cover;
   display: block;
+  /* ★2026-12-03 夜 本人「デフォルトの画像は少しでも見せるとイメージが変わる」「最初は真っ白から…フェードイン」
+     出すつもりの絵（季節の写真・冬の動画の最初のコマ・先生の写真）を読み終えるまでは見せない。
+     HTML に書いてある夏の写真が端末に残っていても、一瞬も見せない。site-image.js が読み終えたら hero-img-ready を付けて出す。
+     プログラムが動かないときも、4秒後には出す（ずっと白いままにしない）。
+     プログラムが動いたら（hero-img-js）、回線が遅くても4秒で出すことはしない（遅い回線で、端末に残った夏の写真が出てしまうため） */
+  opacity: 0;
+  animation: hero-img-fallback 0s linear 4s forwards;
 }
+.hero-img.hero-img-js { animation: none; }
+.hero-img.hero-img-ready { opacity: 1; animation: none; transition: opacity .3s ease; }
+@keyframes hero-img-fallback { to { opacity: 1; } }
 
 .hero-container::after {
   content: '';

@@ -6,6 +6,8 @@
  * ★考え方
  *   ・このページに最初から入っている写真が「元」。通信が届かなくても、替えていなくても、元の写真が出る。
  *     2026-12-03 から、「元」は季節ごとの写真（春＝桜・夏＝若葉・秋＝紅葉・冬＝雪）。開けなければ夏の写真。
+ *     ただし冬に背景の動画（yoyaku-video.js）が動いているときは、「元」は動画の最初のコマの絵（開けなければ冬の写真→夏の写真）。
+ *   ・出すつもりの絵を読み終えるまでは、何も見せない（style.css の hero-img-ready。2026-12-03 夜）。
  *   ・先生が替えた写真の場所は、予約ページを開いたときにバックエンドから届く（script.js が渡してくる）。
  *     一度届いたら端末に覚えておき、次からは開いた瞬間にその写真を出す（途中で切り替わるのを見せない）。
  *   ・覚えていた写真がもう無くなっていたら、元の写真に戻す（真っ白にしない）。
@@ -31,7 +33,15 @@
   var SEASON_FILES = { spring: 'yoyaku_haru', autumn: 'yoyaku_aki', winter: 'yoyaku_fuyu' };
   var sm = /(?:^|\s)season-(spring|summer|autumn|winter)(?:\s|$)/.exec(document.documentElement.className || '');
   var sf = (sm && Object.prototype.hasOwnProperty.call(SEASON_FILES, sm[1])) ? SEASON_FILES[sm[1]] : '';
-  var original = sf ? { src: sf + '.jpg', srcset: base.srcset ? sf + '.webp' : null } : base;   // 「元」の写真＝いまの季節の写真
+  var seasonPhoto = sf ? { src: sf + '.jpg', srcset: base.srcset ? sf + '.webp' : null } : base;   // いまの季節の写真
+  var original = seasonPhoto;   // 「元」の写真
+  // ★2026-12-03 夜 本人「デフォルトの画像は少しでも見せるとイメージが変わる」「開いた瞬間から動画を表示」
+  //   冬の背景の動画（yoyaku-video.js。このファイルより先に読み込む）が「動画の最初のコマの絵」を決めていたら、冬の写真の代わりにそれを「元」にする。
+  //   開けなければ冬の写真 → いままでの写真の順に戻す（真っ白にしない）
+  var pv = window.yoyakuWinterPoster;
+  if (sm && sm[1] === 'winter' && typeof pv === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(pv)) {
+    original = { src: pv + '.jpg', srcset: base.srcset ? pv + '.webp' : null };
+  }
   var current = '';   // いま出している「替えた写真」。元の写真のときは空
   var want = null;    // いちばん新しい指示（2026-11-30：待つ間に別の指示が来たら、古い写真を出さない）
   // 先生の写真を出す（出そうとしている）か。冬の背景の動画（yoyaku-video.js）が、先生の写真のときは動画を出さないために見る（2026-12-03）
@@ -42,7 +52,13 @@
     img.setAttribute('src', o.src);
   }
   // 季節の写真が開けなかったとき：これからは、いままでの写真を「元」にして出し直す（1回だけ。いままでの写真が開けなければ、それ以上は追わない）
+  // 動画の最初のコマの絵が開けなかったときは、先に季節の写真へ（2026-12-03 夜）
   function onSeasonError() {
+    if (original !== seasonPhoto && original !== base) {
+      original = seasonPhoto;
+      if (!current) { img.onerror = (original === base) ? null : onSeasonError; put(original); }
+      return;
+    }
     img.onerror = null;
     if (original === base) return;
     original = base;
@@ -54,6 +70,29 @@
     img.onerror = (original === base) ? null : onSeasonError;
     put(original);
   }
+  // ★出すつもりの絵を読み終えてから見せる（2026-12-03 夜 本人「デフォルトの画像は少しでも見せるとイメージが変わる」）。
+  //   style.css の .hero-img は、hero-img-ready が付くまで見えない。HTML に書いた夏の写真が端末に残っていて先に出来上がっても、
+  //   それは「出すつもりの絵」ではないので見せない。一度出したあとの入れ替え（先生の写真など）は、今までどおり applyYoyakuImage がふわっと替える
+  function intended() {
+    var cs = img.currentSrc || img.src || '';
+    var names = current ? [current] : [original.srcset, original.src];
+    for (var i = 0; i < names.length; i++) {
+      var n = names[i];
+      if (n && cs.length >= n.length && cs.slice(-n.length) === n) return true;
+    }
+    return false;
+  }
+  // 先生の写真を端末に覚えているときは、それが届くまで（最長 HOLD ミリ秒）、元の絵を出さずに待つ
+  // （点検の中1：待たないと、元の絵が0.5秒ほど見えてから先生の写真へ急に替わる）
+  var HOLD = 1500;
+  var holdUntil = 0;
+  function reveal() {
+    if (!(img.complete && img.naturalWidth && intended())) return;
+    if (!current && want && Date.now() < holdUntil) return;   // 覚えた先生の写真を待っている間
+    img.classList.add('hero-img-ready');
+  }
+  img.addEventListener('load', reveal);
+  img.classList.add('hero-img-js');   // プログラムが動いている印（style.css の「4秒後には出す」を止める）
   if (sf) restore();   // 開いた瞬間から、いまの季節の写真にする
   function show(url) {
     current = url;
@@ -94,10 +133,19 @@
     var saved = localStorage.getItem(KEY);
     if (saved && SHAPE.test(saved)) {
       want = saved;
+      holdUntil = Date.now() + HOLD;
+      setTimeout(reveal, HOLD + 50);   // 待ちきれなかったら、元の絵を出す
       var first = new Image();
       first.onload = function () { if (want === saved && current !== saved) show(saved); };
-      first.onerror = function () { try { if (localStorage.getItem(KEY) === saved) localStorage.removeItem(KEY); } catch (e) {} };
+      first.onerror = function () {
+        try { if (localStorage.getItem(KEY) === saved) localStorage.removeItem(KEY); } catch (e) {}
+        // 覚えていた写真がもう無い：先生の写真は無い扱いにして、元の絵をすぐ出す（点検の軽2：want が残ると、予約の仕組みにつながらない間ずっと動画も出なかった）
+        if (want === saved) want = null;
+        holdUntil = 0;
+        reveal();
+      };
       first.src = saved;
     }
   } catch (e) { /* 覚え書きが読めない端末では、元の写真のまま */ }
+  reveal();   // もう読み終えているとき（夏＝HTML の写真がそのまま「元」・端末に残っていた絵）
 })();
