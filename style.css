@@ -934,3 +934,260 @@ body {
   color: #5a4520; font-size: 14px; line-height: 1.4; cursor: pointer;
 }
 .hero-video-toggle:focus-visible { outline: 3px solid #7d6234; outline-offset: 2px; }
+
+/* =====================================================================
+   季節のごあいさつ（aisatsu.js・2026-12-04）
+   お正月（1/1〜1/3）：年賀状の形。本人「正月らしく」「一人1回だけ」→ 見本を見て「これで良いですね」
+   クリスマス（12/24・25）：本人「同じ要領で…メリークリスマスとか雰囲気のいい感じで」
+   動きは開いたときの1回だけ。「動きを減らす」設定では動かさない（.aisatsu-still と prefers-reduced-motion）
+   ===================================================================== */
+.aisatsu {
+  position: fixed; inset: 0; z-index: 300;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  background: rgba(30, 24, 18, 0.55);
+  opacity: 0; transition: opacity .3s ease;
+}
+.aisatsu.open { opacity: 1; }
+/* 開く前・閉じた後（透明の間）は押されない（2026-12-04 点検：閉じた直後0.3秒、後ろの日付を押しても効かなかった） */
+.aisatsu:not(.open) { pointer-events: none; }
+.aisatsu-card {
+  position: relative; width: 100%; max-width: 360px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+  padding: 28px 24px 20px; border-radius: 6px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.35);
+  transform: translateY(14px) scale(.98); transition: transform .5s cubic-bezier(.2,.8,.2,1);
+}
+.aisatsu.open .aisatsu-card { transform: none; }
+/* 内側の金の細い枠 */
+.aisatsu-card::before {
+  content: ""; position: absolute; inset: 8px; border: 1px solid rgba(197,160,101,.75); border-radius: 3px; pointer-events: none;
+}
+.aisatsu-x {
+  position: absolute; top: 10px; right: 10px; z-index: 2;
+  width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent;
+  font-size: 26px; line-height: 44px; cursor: pointer; font-family: system-ui, sans-serif;
+}
+.aisatsu-x:focus-visible, .aisatsu-ok:focus-visible { outline: 3px solid #8a6a2f; outline-offset: 2px; }
+.aisatsu-foot { display: flex; align-items: center; justify-content: flex-start; gap: 10px; margin-top: 14px; padding-left: 4px; }
+/* 朱の印「寅」 */
+.aisatsu-seal {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 46px; height: 46px; border-radius: 5px; background: #b32a24; color: #fff8ef;
+  font-family: 'Yuji Syuku', var(--font-jp), serif; font-size: 30px; line-height: 1;
+  transform: rotate(-4deg); box-shadow: inset 0 0 0 2px rgba(255,248,239,.35);
+}
+.aisatsu-name { font-family: var(--font-jp); font-size: 16px; letter-spacing: .04em; }
+.aisatsu-ok {
+  display: block; width: 100%; min-height: 50px; margin-top: 16px;
+  border: 0; border-radius: 999px; font-family: var(--font-jp); font-size: 17px; cursor: pointer;
+}
+.aisatsu-ok:active { transform: translateY(1px); }
+
+/* ---- お正月：和紙の地・縦書きの筆の字・初日の出 ---- */
+.aisatsu-shinnen .aisatsu-card {
+  color: #2b2622;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 15%, rgba(255,255,255,.55), transparent 70%),
+    radial-gradient(ellipse 50% 35% at 85% 80%, rgba(214,196,160,.22), transparent 70%),
+    #fbf6ea;
+}
+.aisatsu-shinnen .aisatsu-x { color: #5a4a3c; }
+/* 縦書きのカードは、上を右上の×の分（26px）空ける。字を縮めても（aisatsu.js の fit）空きが減らないよう、カードの側で取る */
+.aisatsu-shinnen .aisatsu-card, .aisatsu-shochu .aisatsu-card { padding-top: 54px; }
+.aisatsu-shinnen .aisatsu-name { color: #4a3f36; }
+.aisatsu-shinnen .aisatsu-ok { background: #2f2722; color: #fff; }
+/* 初日の出：地平の金の線から、朱の日がのぼる */
+.shinnen-sky {
+  position: absolute; left: 28px; top: 34px; width: 92px; height: 66px; overflow: hidden; pointer-events: none;
+  border-bottom: 2px solid #c5a065;
+}
+.shinnen-sun {
+  position: absolute; left: 10px; bottom: -36px; width: 72px; height: 72px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 38%, #e2533f, #c4302b 70%);
+  transform: translateY(40px); transition: transform 1.4s cubic-bezier(.2,.7,.2,1) .25s;
+}
+.aisatsu.open .shinnen-sun { transform: translateY(0); }
+/* 縦書き：ブロックが右から左へ並ぶ（flex にすると縦に積まれて崩れる・2026-12-04 試しで確かめた） */
+.shinnen-body {
+  writing-mode: vertical-rl; -webkit-writing-mode: vertical-rl;
+  min-height: 320px; height: max-content; margin: 0 0 0 auto; width: max-content; max-width: 100%;   /* 字を大きくする設定では字の分だけ伸びる（2026-12-04 点検） */
+  font-family: 'Yuji Syuku', var(--font-jp), serif;
+}
+.shinnen-title { margin: 0 0 0 18px; font-size: 31px; font-weight: 400; line-height: 1.5; letter-spacing: .06em; color: #231d19; }
+.shinnen-line { margin: 0 0 0 14px; font-size: 19px; line-height: 1.75; letter-spacing: .08em; padding-top: 44px; }
+.shinnen-date { margin: 0; font-size: 15px; line-height: 1.7; letter-spacing: .1em; color: #4a3f36; padding-top: 150px; }
+.shinnen-col { display: block; white-space: nowrap; }
+/* 字を大きくする設定で、ひとことの列が初日の出にかかるときだけ下げる（aisatsu.js の fit が付ける） */
+.shinnen-body.is-low .shinnen-line { padding-top: 80px; }
+
+/* ---- クリスマス：深い緑の地・金の線のツリー・雪 ---- */
+.aisatsu-xmas .aisatsu-card {
+  color: #f4ecdc; text-align: center;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(255,240,200,.10), transparent 70%),
+    linear-gradient(180deg, #1d4434 0%, #14301f 100%);
+}
+/* 雪：止まったまま散らした白い点（動かさない）。点は aisatsu.js がばらばらの位置に置く */
+.aisatsu-xmas .xmas-snow { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; border-radius: 6px; }
+.xmas-flake { position: absolute; border-radius: 50%; background: #fff; }
+.aisatsu-xmas .aisatsu-card > :not(.xmas-snow):not(.aisatsu-x) { position: relative; z-index: 1; }
+.aisatsu-xmas .aisatsu-x { position: absolute; z-index: 2; color: #f4ecdc; }
+.aisatsu-xmas .aisatsu-x:focus-visible, .aisatsu-xmas .aisatsu-ok:focus-visible { outline-color: #e9d3a1; }
+.xmas-art { display: block; margin: 8px auto 4px; overflow: visible; }
+.xmas-tree, .xmas-trunk {
+  fill: none; stroke: #d9b874; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 1.6s ease-in-out .3s;
+}
+.xmas-trunk { transition-delay: 1.8s; transition-duration: .3s; }
+.aisatsu.open .xmas-tree, .aisatsu.open .xmas-trunk { stroke-dashoffset: 0; }
+.xmas-star {
+  fill: #f1d48a; transform-origin: 60px 17px; transform: scale(.2); opacity: 0;
+  transition: transform .6s cubic-bezier(.3,1.6,.5,1) 2s, opacity .3s ease 2s;
+}
+.aisatsu.open .xmas-star { transform: none; opacity: 1; }
+.xmas-ball { opacity: 0; transition: opacity .5s ease 1.9s; }
+.xmas-ball-r { fill: #d2493c; }
+.xmas-ball-g { fill: #e9d3a1; }
+.aisatsu.open .xmas-ball { opacity: 1; }
+.xmas-title {
+  margin: 6px 0 0; font-family: 'Great Vibes', var(--font-en), cursive; font-weight: 400;
+  font-size: 46px; line-height: 1.2; color: #ecd6a3;
+}
+.xmas-ja { margin: 4px 0 0; font-size: 18px; letter-spacing: .12em; color: #f4ecdc; }
+.xmas-msg { margin: 14px 0 0; font-size: 17px; line-height: 1.8; color: #f4ecdc; }
+.xmas-nb { display: inline-block; }
+.xmas-foot { justify-content: center; margin-top: 18px; padding-left: 0; }
+.aisatsu-xmas .aisatsu-name { color: #f4ecdc; }
+.aisatsu-xmas .aisatsu-ok { background: #f4ecdc; color: #14301f; }
+
+/* ---- 横書きのカードの共通（ひなまつり・ヨガの日・十五夜） ---- */
+.ai-art { display: block; margin: 10px auto 6px; overflow: visible; }
+.ai-when { margin: 4px 0 0; font-size: 17px; letter-spacing: .08em; }
+.ai-title { margin: 2px 0 0; font-family: 'Yuji Syuku', var(--font-jp), serif; font-weight: 400; font-size: 40px; line-height: 1.3; letter-spacing: .08em; }
+.ai-msg { margin: 12px 0 0; font-size: 17px; line-height: 1.85; }
+.ai-nb { display: inline-block; }
+.ai-foot { justify-content: center; margin-top: 16px; padding-left: 0; }
+.aisatsu-hina .aisatsu-card, .aisatsu-yoga .aisatsu-card, .aisatsu-jugoya .aisatsu-card { text-align: center; }
+
+/* ---- ひなまつり：桃色の和紙・菱餅・桃の花 ---- */
+.aisatsu-hina .aisatsu-card {
+  color: #4a2c33;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 10%, rgba(255,255,255,.6), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 85% 90%, rgba(240,180,190,.25), transparent 70%),
+    #fdf0f1;
+}
+.aisatsu-hina .aisatsu-card::before { border-color: rgba(201,140,150,.7); }
+.aisatsu-hina .aisatsu-x { color: #7a4a55; }
+.aisatsu-hina .ai-title { color: #8a3346; }
+.aisatsu-hina .aisatsu-name { color: #5a3a42; }
+.aisatsu-hina .aisatsu-ok { background: #7a2f40; color: #fff; }
+.hina-m-p { fill: #f2a3b3; } .hina-m-p2 { fill: #e08899; }
+.hina-m-w { fill: #fffaf4; } .hina-m-w2 { fill: #ece3d8; }
+.hina-m-g { fill: #9cc596; } .hina-m-g2 { fill: #7fae79; }
+.hina-mochi { stroke: rgba(120,70,80,.25); stroke-width: .6; }
+.hina-flower { fill: #f6b9c6; }
+.hina-flower-c { fill: #e2a13c; }
+.hina-flower { transform-box: fill-box; transform-origin: center; }
+.aisatsu-hina .hina-flower { opacity: 0; transition: opacity .6s ease; }
+.aisatsu-hina.open .hina-flower { opacity: 1; }
+.aisatsu-hina.open .hina-flower.f1 { transition-delay: .3s; }
+.aisatsu-hina.open .hina-flower.f2 { transition-delay: .6s; }
+.aisatsu-hina.open .hina-flower.f3 { transition-delay: .9s; }
+.aisatsu-hina.open .hina-flower.f4 { transition-delay: 1.2s; }
+
+/* ---- 国際ヨガの日：夜明けの色・さかさまの日の出 ---- */
+.aisatsu-yoga .aisatsu-card {
+  color: #24392f;
+  background: linear-gradient(180deg, #fff4df 0%, #fbf7ec 45%, #e9f3ec 100%);
+}
+.aisatsu-yoga .aisatsu-x { color: #4a5a50; }
+.aisatsu-yoga .ai-title { color: #2c5a45; }
+.aisatsu-yoga .aisatsu-name { color: #3a4a40; }
+.aisatsu-yoga .aisatsu-ok { background: #2c5a45; color: #fff; }
+.yoga-horizon { stroke: #c5a065; stroke-width: 2; stroke-linecap: round; }
+.yoga-sun { fill: #e7863f; transform: translateY(-28px); transition: transform 1.6s cubic-bezier(.2,.7,.2,1) .3s; }
+.aisatsu-yoga.open .yoga-sun { transform: none; }
+.yoga-rays line { stroke: #eaa25e; stroke-width: 2; stroke-linecap: round; }
+.yoga-rays { opacity: 0; transition: opacity .8s ease 1.6s; }
+.aisatsu-yoga.open .yoga-rays { opacity: 1; }
+
+/* ---- 暑中お見舞い：縦書きのはがき・水色・風鈴 ---- */
+.aisatsu-shochu .aisatsu-card {
+  color: #1f3550;
+  background:
+    radial-gradient(circle at 12% 92%, transparent 30px, rgba(90,150,200,.16) 31px, transparent 33px, transparent 52px, rgba(90,150,200,.12) 53px, transparent 55px, transparent 76px, rgba(90,150,200,.08) 77px, transparent 79px),
+    linear-gradient(180deg, #f4f9fc 0%, #e8f2f8 100%);
+}
+.aisatsu-shochu .aisatsu-card::before { border-color: rgba(110,160,200,.6); }
+.aisatsu-shochu .aisatsu-x { color: #3d5670; }
+.aisatsu-shochu .aisatsu-name { color: #2c4560; }
+.aisatsu-shochu .aisatsu-ok { background: #24496e; color: #fff; }
+.shochu-art { position: absolute; left: 30px; top: 16px; overflow: visible; }
+.shochu-string { stroke: #6b7f93; stroke-width: 1.2; }
+.shochu-glass { fill: rgba(180,215,240,.55); stroke: #4f86b6; stroke-width: 1.4; }
+.shochu-wave { fill: none; stroke: #2f6aa0; stroke-width: 1.6; stroke-linecap: round; }
+.shochu-clapper { fill: #4f86b6; }
+.shochu-tanzaku rect { fill: #fbfbf7; stroke: #9fb6c9; stroke-width: 1; }
+.shochu-tanzaku { transform-box: view-box; transform-origin: 35px 62px; }
+.aisatsu-shochu.open .shochu-tanzaku { animation: shochu-sway 2.4s ease-in-out .4s 1; }
+@keyframes shochu-sway { 0% { transform: rotate(0); } 20% { transform: rotate(9deg); } 45% { transform: rotate(-6deg); } 70% { transform: rotate(3deg); } 100% { transform: rotate(0); } }
+.tate-body {
+  writing-mode: vertical-rl; -webkit-writing-mode: vertical-rl;
+  min-height: 320px; height: max-content; margin: 0 0 0 auto; width: max-content; max-width: 100%;
+  font-family: 'Yuji Syuku', var(--font-jp), serif;
+}
+.tate-title { margin: 0 0 0 16px; font-size: 30px; font-weight: 400; line-height: 1.5; letter-spacing: .06em; color: #1a3350; }
+.tate-line { margin: 0 0 0 12px; font-family: var(--font-jp); font-size: 17px; line-height: 1.8; letter-spacing: .06em; padding-top: 40px; }
+.tate-date { margin: 0; font-size: 15px; line-height: 1.7; letter-spacing: .1em; color: #3a5068; padding-top: 170px; }
+.tate-col { display: block; white-space: nowrap; }
+/* 同じく、風鈴にかかるときだけ下げる */
+.tate-body.is-low .tate-line { padding-top: 150px; }
+
+/* ---- 十五夜：夜の藍・月・すすき・月見団子 ---- */
+.aisatsu-jugoya .aisatsu-card {
+  color: #efe9d8;
+  background: radial-gradient(ellipse 80% 55% at 70% 10%, rgba(80,95,150,.45), transparent 70%), linear-gradient(180deg, #1f2947 0%, #141b33 100%);
+}
+.aisatsu-jugoya .aisatsu-x { color: #efe9d8; }
+.aisatsu-jugoya .aisatsu-x:focus-visible, .aisatsu-jugoya .aisatsu-ok:focus-visible { outline-color: #f3e3a6; }
+.aisatsu-jugoya .ai-title { color: #f3e3a6; }
+.aisatsu-jugoya .aisatsu-name { color: #efe9d8; }
+.aisatsu-jugoya .aisatsu-ok { background: #f3ecd8; color: #18203a; }
+.tsuki-moon { fill: #f6e7ae; }
+.tsuki-glow { fill: rgba(246,231,174,.16); }
+.tsuki-moon, .tsuki-glow { opacity: 0; transition: opacity 1.4s ease .3s; }
+.aisatsu-jugoya.open .tsuki-moon, .aisatsu-jugoya.open .tsuki-glow { opacity: 1; }
+.tsuki-susuki path { fill: none; stroke: #c9b27a; stroke-width: 1.6; stroke-linecap: round; }
+.tsuki-susuki .tsuki-ho { stroke: #e2cf98; stroke-width: 1.3; }
+.tsuki-dango circle { fill: #f7f3ea; stroke: rgba(0,0,0,.12); stroke-width: .6; }
+.tsuki-sanbo { fill: #b98d55; }
+
+/* 小さい画面 */
+@media (max-height: 620px) {
+  .shinnen-body { min-height: 280px; }
+  .shinnen-title { font-size: 27px; }
+  .shinnen-date { padding-top: 110px; }
+  .xmas-art { width: 96px; height: 106px; }
+  .xmas-title { font-size: 40px; }
+  .tate-body { min-height: 280px; }
+  .tate-title { font-size: 26px; }
+  .tate-date { padding-top: 130px; }
+  .ai-title { font-size: 34px; }
+}
+@media (max-width: 340px) {
+  .aisatsu-card { padding-left: 16px; padding-right: 16px; }
+  .shinnen-title { margin-left: 12px; }
+  .shinnen-sky { left: 20px; }
+}
+/* 動きを減らす設定：最初から出来上がった形で出す */
+.aisatsu-still, .aisatsu-still * { transition: none !important; }
+.aisatsu-still .aisatsu-card, .aisatsu-still .shinnen-sun, .aisatsu-still .xmas-star { transform: none !important; }
+.aisatsu-still .xmas-tree, .aisatsu-still .xmas-trunk { stroke-dashoffset: 0 !important; }
+.aisatsu-still .xmas-star, .aisatsu-still .xmas-ball { opacity: 1 !important; }
+.aisatsu-still .hina-flower, .aisatsu-still .yoga-rays, .aisatsu-still .tsuki-moon, .aisatsu-still .tsuki-glow { opacity: 1 !important; }
+.aisatsu-still .yoga-sun { transform: none !important; }
+.aisatsu-still .shochu-tanzaku { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .aisatsu, .aisatsu * { transition: none !important; animation: none !important; }
+}

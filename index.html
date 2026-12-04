@@ -18,7 +18,7 @@
     <meta name="theme-color" content="#c5a065">
     <!-- 季節で色合いを少し変える（2026-09-15 採用）。先に決めておくと、開いた瞬間に色が切り替わって見えない -->
     <script src="season.js?v=20261110a"></script>
-    <link rel="stylesheet" href="style.css?v=20261203b">
+    <link rel="stylesheet" href="style.css?v=20261204b">
   </head>
   <body>
 
@@ -30,7 +30,7 @@
       <picture><source srcset="yoyaku_hiro.webp" type="image/webp"><img src="yoyaku_hiro.jpg" alt="Studio Torajiro" class="hero-img" loading="lazy" referrerpolicy="no-referrer"></picture>
       <!-- 冬のあいだ、背景を動画にする（2026-12-03・夜から先生の逆立ちの動画）。元に戻し方は yoyaku-video.js の先頭に。
            開いた瞬間から動画の最初のコマの絵を出すため、site-image.js より先に読み込む（2026-12-03 夜） -->
-      <script src="yoyaku-video.js?v=20261203c"></script>
+      <script src="yoyaku-video.js?v=20261204a"></script>
       <!-- 先生が背景の写真を替えていたら、ここで差し替える（替えていなければ、季節の写真にする。2026-12-03） -->
       <script src="site-image.js?v=20261203c"></script>
     </div>
@@ -364,5 +364,7 @@
     <script src="api.js?v=20261128a"></script>
     <script src="share.js?v=20261110a"></script>
     <script src="script.js?v=20261128a"></script>
+    <!-- 季節のごあいさつ（お正月・ひなまつり・ヨガの日・暑中お見舞い・十五夜・クリスマス）を一人1回出す（2026-12-04）。日付と中身は aisatsu.js の先頭に -->
+    <script src="aisatsu.js?v=20261204b"></script>
   </body>
 </html>

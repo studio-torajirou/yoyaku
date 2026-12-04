@@ -13,6 +13,7 @@
  *   ・前の「冬の絵の回り込み動画（30秒）」に戻す：下の FILES を { tate: 'yoyaku_fuyu_tate.mp4', yoko: 'yoyaku_fuyu_yoko.mp4' } に、
  *     **POSTERS を null に**（しないと、先生の動画の最初のコマから回り込み動画へ、別の絵に切り替わって見える）。ファイルは残してある
  *   ・動画をやめて冬の写真だけにする：下の VIDEO_ON を false に。動画と最初のコマの絵のファイルは残しておいてよい（読み込まれない）
+ *   ・何もしなくても、日本時間の 2027-01-01 0時に、ふつうの冬の写真へ自動で戻る（下の VIDEO_UNTIL。2026-12-04 本人の希望）
  *   （?v= を上げないと、前に開いた端末は、github.io の控え（約10分）の間、古い版を使う）
  *
  * ★考え方
@@ -44,8 +45,14 @@
   var STOP_KEY = 'torajiro_bg_video_stop_v1';
   var FADE = 1200;   // ミリ秒。重ねる・外すときに、ふわっと変える長さ（style.css の .hero-video と同じ）
   var WAIT_ANSWER = 5000;   // 予約の仕組みの最初の答えを待つ長さ（届かないとき）
+  // ★2026-12-04 本人「1月になったら、本来設定した基本の静止画の春夏秋冬の冬バージョンに戻してもらえる設定は出来ますか」
+  //   日本時間の 2027-01-01 0時から、動画も最初のコマの絵も出さない（ふつうの冬の写真 yoyaku_fuyu に戻る。3月からは春の写真）。
+  //   「毎年1月まで」ではなく、この日の1回だけ（次の12月に、勝手に動画が戻らないように）。延ばすときは、この日付を変えて ?v= を上げる。
+  //   日付は端末の時計で見る（時計が大きくずれている端末だけは、ずれた日付で切り替わる）
+  var VIDEO_UNTIL = Date.UTC(2026, 11, 31, 15, 0, 0);   // = 2027-01-01 00:00（日本時間）。月は0から数えるので 11 が12月
 
   if (!VIDEO_ON) return;
+  if (Date.now() >= VIDEO_UNTIL) return;   // 期限が過ぎた：最初のコマの絵も渡さない（site-image.js が冬の写真を出す）
   var box = document.querySelector('.hero-container');
   if (!box || !box.querySelector('picture')) return;
   if (!/(?:^|\s)season-winter(?:\s|$)/.test(document.documentElement.className || '')) return;
