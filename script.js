@@ -321,6 +321,21 @@ window.onerror = function(msg, url, line) {
     }
     return '';
   }
+  /** 予約の電話番号の形（裏側の lib/normalize.js の phoneProblemOf と同じ決まり・2026-12-20）。問題なければ '' */
+  function phoneShapeProblem(raw) {
+    const p = String(raw || '').replace(/[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, '').normalize('NFKC').trim().replace(/\s+/g, '').replace(/[ー―‐−]/g, '-')
+      .replace(/[\u2012\u2013\u2014\uFE58・.〜~]/g, '-').replace(/^\+81-?\(0\)/, '+81');
+    const msg = 'お電話番号は、市外局番から0で始まる数字（10けたか11けた）でご記入ください。';
+    if (!/^\+?[0-9()-]+$/.test(p)) return msg;
+    let d = p.replace(/\D/g, '');
+    if (p.startsWith('+')) {
+      if (!d.startsWith('81')) return msg;
+      d = '0' + d.slice(2);
+    }
+    if (!/^0[1-9]\d{8,9}$/.test(d)) return msg;
+    if (/^0[5789]0/.test(d) && d.length !== 11) return '携帯電話の番号は11けたです。打ち間違いがないか、ご確認ください。';
+    return '';
+  }
   /** 欄の下の知らせを出す・消す。メールは「直す」のボタンつき */
   function showHint(hintId, text, fix) {
     const h = document.getElementById(hintId);
@@ -1413,10 +1428,10 @@ window.onerror = function(msg, url, line) {
       return;
     }
     // ★最後の「確定」で弾かれる前に、ここで知らせる（全角の数字でも数える）
-    const phoneDigits = String(phone.value).normalize ? phone.value.normalize('NFKC').replace(/\D/g, '') : phone.value.replace(/\D/g, '');
-    if (phoneDigits.length < 10) {
+    const phoneProblem = phoneShapeProblem(phone.value);
+    if (phoneProblem) {
       phone.classList.add('error-border');
-      showMsg("ご確認ください", "お電話番号は、市外局番から数字で10けた以上ご記入ください。");
+      showMsg("ご確認ください", phoneProblem);
       return;
     }
     // 裏側と同じ決まり（送るときに使う決まり）で、先に確かめる。全角は、裏側が半角にそろえる
