@@ -711,6 +711,15 @@ window.onerror = function(msg, url, line) {
     btn.addEventListener("click", () => apply(!panel.classList.contains("cal-zoom"), true));
   }
 
+  /**
+   * ★レッスンの色は、色の形のときだけ使う（2026-12-19。攻撃役の点検の低3）。色は HTML の中（style）に入るので、
+   *   「#」＋16進数3けた・6けたと、英字だけの色の名前（red など）のほかは、既定の色にする（裏側の保存でも同じ確かめをしている）
+   */
+  function safeColor(c, fallback) {
+    const s = String(c == null ? '' : c).trim();
+    return /^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|[a-zA-Z]{1,30})$/.test(s) ? s : fallback;
+  }
+
   function isLightColor(hex) {
     if (!hex) return false;
     if (hex.startsWith('#')) hex = hex.slice(1);
@@ -848,7 +857,7 @@ window.onerror = function(msg, url, line) {
           const evt = document.createElement("div");
           evt.className = "cal-event";
 
-          const bg = (l.color && l.color !== '') ? l.color : '#e0e0e0';
+          const bg = safeColor(l.color, '#e0e0e0');
           evt.style.backgroundColor = bg;
 
           if(isLightColor(bg)) {
@@ -1293,7 +1302,7 @@ window.onerror = function(msg, url, line) {
       lessons.forEach(l => {
         const item = document.createElement("div");
         item.className = "lesson-item";
-        const barColor = (l.color && l.color !== '') ? l.color : '#ddd';
+        const barColor = safeColor(l.color, '#ddd');
 
         const { cap, res, isFull, started, isWaitlistAvail } = availabilityOf(l);
 
