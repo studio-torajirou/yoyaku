@@ -1710,10 +1710,13 @@ window.onerror = function(msg, url, line) {
   function isOldBookingId(v) {
     return /^\d{8}-\d{3}$/.test(String(v || '').normalize('NFKC').replace(/\s+/g, '').replace(/[ー―‐−]/g, '-'));
   }
+  // ★裏側が「きょうは下4けたも」と答えた日は、新しい形の予約IDでも欄を出す（2026-12-20。裏側の lib/shopBudget.js。
+  //   お店ぜんたいで、無い予約ID が1日の上限に届いた日だけ。ふだんの日は今までどおり出さない）
+  let forcePhone4 = false;
   function syncCancelPhone4() {
     const wrap = document.getElementById("cancel-phone4-wrap");
     const inp = document.getElementById("inp-cancel-id");
-    if (wrap && inp) wrap.style.display = isOldBookingId(inp.value) ? "" : "none";
+    if (wrap && inp) wrap.style.display = (forcePhone4 || isOldBookingId(inp.value)) ? "" : "none";
   }
   document.addEventListener("DOMContentLoaded", () => {
     const inp = document.getElementById("inp-cancel-id");
@@ -1777,7 +1780,7 @@ window.onerror = function(msg, url, line) {
       } else if (res.error_code !== 'unknown_action') {
         // 見つからない・取り消し済み・下4けたが要る・つながらない など。理由をそのまま伝えて、1段目のまま
         next.disabled = false; next.textContent = nextLabel;
-        if (res.error_code === 'need_phone4') syncCancelPhone4();
+        if (res.error_code === 'need_phone4') { forcePhone4 = true; syncCancelPhone4(); }
         // ★この端末の控えにある予約が、取り消し済み・見つからないだったときは、控えを消して「あなたのご予約」から外す（2026-11-10。点検の6）。
         //   残しておくと、押すたびに同じ断りが出て、見つからないときは「まちがい」も数えられてしまう
         const gone = (res.error_code === 'already_cancelled' || res.error_code === 'not_found') ? findMyBooking(inp.id) : null;
@@ -1871,7 +1874,7 @@ window.onerror = function(msg, url, line) {
       } else {
         // ★理由（締切を過ぎた・始まっている・IDが違う など）をそのまま伝える。
         //   以前はどれでも「IDが正しいか確認して」と出て、何度も打ち直させていた。
-        if (res.error_code === 'need_phone4') syncCancelPhone4();
+        if (res.error_code === 'need_phone4') { forcePhone4 = true; syncCancelPhone4(); }
         showCancelStep("input");
         showMsg("キャンセルできませんでした", res.error || "予約IDが正しいかご確認ください。", null, { contact: needsContact(res) });
       }

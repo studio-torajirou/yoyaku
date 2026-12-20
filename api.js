@@ -45,7 +45,7 @@ const STUDIO_CONTACT_LINE = 'お急ぎの方は、スタジオの Instagram（@'
  *   locked … 予約ID のまちがいが続いて、取り消しの受付を止めている（2026-10-18）
  *   reserve_probe … 同じメールアドレスで、電話番号の違う申しこみだった・それが続いて止めている（2026-10-18）
  */
-const CONTACT_CODES = { offline: 1, paused: 1, too_many: 1, server_error: 1, past_deadline: 1, contact_unavailable: 1, seat_limit: 1, locked: 1, reserve_probe: 1, not_movable: 1 };
+const CONTACT_CODES = { offline: 1, paused: 1, too_many: 1, server_error: 1, past_deadline: 1, contact_unavailable: 1, seat_limit: 1, locked: 1, reserve_probe: 1, not_movable: 1, busy_today: 1 };
 
 /** スタジオの Instagram を開くボタン（部品で返す。画面のあちこちで同じ物を使う） */
 function studioContactLink(label) {

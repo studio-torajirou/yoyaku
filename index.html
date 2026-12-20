@@ -202,9 +202,9 @@
           <label for="inp-cancel-id" class="sr-only">予約ID</label>
           <input type="text" id="inp-cancel-id" autocomplete="off" placeholder="例）20261003-123456" style="text-align:center; letter-spacing:1px; font-size:18px;">
         </div>
-        <!-- 古い形の予約ID（日付＋3けた）のときだけ出す。当てずっぽうで他人の予約を取り消させないため -->
+        <!-- 古い形の予約ID（日付＋3けた）のとき・裏側が「きょうは下4けたも」と答えた日（2026-12-20）だけ出す。当てずっぽうで他人の予約を取り消させないため -->
         <div class="field" id="cancel-phone4-wrap" style="display:none;">
-          <p class="modal-desc" style="margin:4px 0 6px;">この予約IDは古い形のため、ご予約のときの<br>電話番号の下4けたも入れてください。</p>
+          <p class="modal-desc" style="margin:4px 0 6px;">ご予約のときの<br>電話番号の下4けたも入れてください。</p>
           <input type="tel" id="inp-cancel-phone4" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="電話番号の下4けた" placeholder="例）1234" style="text-align:center; letter-spacing:4px; font-size:18px;">
         </div>
         <div class="modal-actions">
