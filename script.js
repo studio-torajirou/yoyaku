@@ -180,6 +180,28 @@ window.onerror = function(msg, url, line) {
       else localStorage.removeItem(MY_BOOKINGS_KEY);
     } catch (e) { /* 覚えられなくても、取り消しはできる */ }
   }
+  /**
+   * ★お客様が見ていた日時（申しこみに添える）と、裏側が返した今の日時（2026-12-23）
+   *   開きっぱなしの画面から申しこむと、先生が日時を変えていても気づけず、完了の画面・控え・カレンダーが古い日時になっていた。
+   *   ・添えた日時が今と違えば、裏側が断って、新しい日時を知らせる（slot_changed）
+   *   ・受け付けたときは、裏側が返した日時（when）で作る。押し直しのあいだに日時が変わったときも、正しい日時になる
+   */
+  function seenWhenOf(l) {
+    return { date: String(l.date || ''), startTime: String(l.startTime || ''), endTime: String(l.endTime || '') };
+  }
+  function lessonAsBooked(l, res) {
+    const w = res && res.when;
+    if (!l || !w || !/^\d{4}-\d{2}-\d{2}$/.test(String(w.date)) || !/^\d{2}:\d{2}$/.test(String(w.startTime))) return l;
+    const at = { date: w.date, startTime: w.startTime, endTime: String(w.endTime || '') };
+    // 手元の一覧の同じ回も直す（古いままだと、画面に戻ってきたとき、控えが古い日時に書き戻る。syncMineWithLessons）
+    state.lessons = (state.lessons || []).map(x => String(x.slotId) === String(l.slotId) ? Object.assign({}, x, at) : x);
+    return Object.assign({}, l, at);
+  }
+  /** 見ていた日時と、入った日時が違うときだけ、完了の画面に足す1行 */
+  function movedLine(l, booked) {
+    if (!l || !booked || (l.date === booked.date && l.startTime === booked.startTime && (l.endTime || '') === (booked.endTime || ''))) return '';
+    return `※このレッスンは、日時が変わりました。\n新しい日時：${fmtDateJp(booked.date)} ${booked.startTime}${booked.endTime ? '〜' + booked.endTime : ''}\n\n`;
+  }
   function rememberBooking(id, l, isWaitlist) {
     if (!id || !l) return;
     // ★取り消し済みの控え（gone）で、同じ回の物は外す（同じ回に予約し直したとき、2行並ばないように。4回目の点検の5）
@@ -1608,7 +1630,7 @@ window.onerror = function(msg, url, line) {
     btn.textContent = "処理中...";
     btn.disabled = true;
     const R0 = state.reschedule, L = state.selectedLesson;
-    const payload = { id: R0.id, slotId: L.slotId };
+    const payload = { id: R0.id, slotId: L.slotId, seen: seenWhenOf(L) };
     if (R0.requestId) payload.requestId = R0.requestId;
     gas("apiRescheduleReservation", JSON.stringify(payload)).then(json => {
       state.submitting = false;
@@ -1630,8 +1652,8 @@ window.onerror = function(msg, url, line) {
             : "確認のメールはお送りできなかったかもしれません。お手数ですが、上の予約IDを控えておいてください。";
         // 押し直しで別の回が返ったとき（返事が届かないまま選び直した）は、選んだ回ではなく、実際に入った回を言う
         //   ★その回が一覧にあれば、その回で控えて日時も出す（最後の点検の4。前は控えから消えて、どの回か分からなくなった）
-        const movedTo = (res.replay && res.slotId && String(res.slotId) !== String(L.slotId))
-          ? ((state.lessons || []).find(x => String(x.slotId) === String(res.slotId)) || null) : L;
+        const movedTo = lessonAsBooked((res.replay && res.slotId && String(res.slotId) !== String(L.slotId))
+          ? ((state.lessons || []).find(x => String(x.slotId) === String(res.slotId)) || null) : L, res);
         if (movedTo) rememberBooking(res.bookingId, movedTo, false);
         renderMine();
         renderUsual();
@@ -1667,7 +1689,7 @@ window.onerror = function(msg, url, line) {
     btn.textContent = "処理中...";
     btn.disabled = true;
 
-    const payload = Object.assign({ slotId: state.selectedLesson.slotId }, state.bookingData);
+    const payload = Object.assign({ slotId: state.selectedLesson.slotId, seen: seenWhenOf(state.selectedLesson) }, state.bookingData);
     if (state.requestId) payload.requestId = state.requestId;
 
     gas("apiReserve", JSON.stringify(payload)).then(json => {
@@ -1677,7 +1699,9 @@ window.onerror = function(msg, url, line) {
         state.requestId = null;   // 済んだ申しこみの番号は使い回さない
         Layers.close(document.getElementById("modal-overlay"));
         // この端末に「予約ID・日時・レッスン名・キャンセル待ちか」だけを控える（上の「あなたのご予約」と、取り消しの確かめの窓に出すため）
-        rememberBooking(res.bookingId, state.selectedLesson, !!res.isWaitlist);
+        const booked = lessonAsBooked(state.selectedLesson, res);
+        const moved = movedLine(state.selectedLesson, booked);
+        rememberBooking(res.bookingId, booked, !!res.isWaitlist);
         renderMine();
         renderUsual();
         // ★控えを送った宛先を、はっきり書く（2026-10-18。打ち間違いに、その場で気づけるように）
@@ -1693,14 +1717,14 @@ window.onerror = function(msg, url, line) {
         // 2026-12-20 予約サービスの被害事例（ai履歴 38番）：店の名前で偽の支払いのお願いが届く型への備え。読むだけで手数は増えない
         const NO_PAY_NOTE = "\n\n※studio 寅次郎から、メールなどでカード番号をお聞きしたり、お支払いのURLをお送りしたりすることはありません。";
         if(res.isWaitlist) {
-            showMsg("受付完了", `キャンセル待ちを受け付けました。\n\n予約ID: ${res.bookingId}\n\n` + (res.mailSent ? "空きが出次第、自動で予約が確定しメールでお知らせします。\n" + sentLine : "空きが出次第、自動で予約が確定します。確定したかどうかは、この予約ページの上の「あなたのご予約」でも確かめられます（このスマホで開いたとき）。") + `\n(レッスン開始${numSetting('promotionCutoffHours', 24)}時間前まで有効)` + (res.mailSent ? "" : "\n\n確認のメールはお送りできませんでした。お手数ですが、上の予約IDを控えておいてください（この画面を写真に残しておくと安心です）。") + NO_PAY_NOTE, true);
+            showMsg("受付完了", `キャンセル待ちを受け付けました。\n\n予約ID: ${res.bookingId}\n\n` + moved + (res.mailSent ? "空きが出次第、自動で予約が確定しメールでお知らせします。\n" + sentLine : "空きが出次第、自動で予約が確定します。確定したかどうかは、この予約ページの上の「あなたのご予約」でも確かめられます（このスマホで開いたとき）。") + `\n(レッスン開始${numSetting('promotionCutoffHours', 24)}時間前まで有効)` + (res.mailSent ? "" : "\n\n確認のメールはお送りできませんでした。お手数ですが、上の予約IDを控えておいてください（この画面を写真に残しておくと安心です）。") + NO_PAY_NOTE, true);
         } else {
-            showMsg("予約完了", `予約が確定しました！\n\n予約ID: ${res.bookingId}\n\n` + (res.mailSent ? sentLine : "確認のメールはお送りできませんでした。\nお手数ですが、上の予約IDを控えておいてください（この画面を写真に残しておくと安心です）。") + NO_PAY_NOTE, true);
+            showMsg("予約完了", `予約が確定しました！\n\n予約ID: ${res.bookingId}\n\n` + moved + (res.mailSent ? sentLine : "確認のメールはお送りできませんでした。\nお手数ですが、上の予約IDを控えておいてください（この画面を写真に残しておくと安心です）。") + NO_PAY_NOTE, true);
 
             // ★2つの問いかけは、1つの画面にまとめて出す（続けて2回聞かない）
             //   キャンセル待ちのときは出さない。まだ席が決まっていないため。
             const extra = document.getElementById("msg-extra");
-            const l = state.selectedLesson || {};
+            const l = booked || {};
             if (extra && window.TorajiroShare) {
               extra.innerHTML = window.TorajiroShare.afterBookingHtml({
                 slotId: l.slotId, date: l.date, startTime: l.startTime, endTime: l.endTime,
