@@ -64,7 +64,7 @@
   function lineUrl(lesson) {
     var nl = String.fromCharCode(10);
     // 予約ページのある場所（github.io では /yoyaku/）
-    var link = location.origin + location.pathname.replace(/[^/]*$/, '') + '?date=' + encodeURIComponent(lesson.date);
+    var link = location.origin + location.pathname.replace(/[^/]*$/, '') + '?date=' + encodeURIComponent(lesson.date) + '&from=friend';   // from … お友だちのお誘いから来た、の目印（came-from.js）
     var text = 'studio 寅次郎の「' + (lesson.lessonName || 'レッスン') + '」、ご一緒しませんか？' + nl
       + jpDate(lesson.date, lesson.startTime) + '〜' + nl + nl
       + 'ご予約はこちらから' + nl + link;

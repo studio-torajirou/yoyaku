@@ -1691,6 +1691,8 @@ window.onerror = function(msg, url, line) {
 
     const payload = Object.assign({ slotId: state.selectedLesson.slotId, seen: seenWhenOf(state.selectedLesson) }, state.bookingData);
     if (state.requestId) payload.requestId = state.requestId;
+    // どこから来たか（言葉1つだけ・統計だけに使う。came-from.js）。部品が読めなくても、予約はそのまま送る
+    if (typeof window.tjCameFrom === 'function') payload.cameFrom = window.tjCameFrom();
 
     gas("apiReserve", JSON.stringify(payload)).then(json => {
       state.submitting = false;
